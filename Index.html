@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Foundry v3.1 — Production Purple Intelligence</title>
+
+<!-- PYTHON BRAIN -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.1/full/pyodide.js"></script>
+
+<!-- TINYLLAMA -->
+<script src="https://unpkg.com/@mlc-ai/web-llm@latest/dist/web-llm.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background: radial-gradient(circle at top,#1e0036,#0a0013);
+  color:#f3d9ff;
+  font-family:'SF Mono',monospace;
+  padding:18px;
+}
+.hero{text-align:center;padding:25px;}
+.hero h1{
+  font-size:42px;font-weight:900;
+  background:linear-gradient(135deg,#bb00ff,#9d4edd,#e46cff);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+small{opacity:.8}
+
+.grid{display:grid;grid-template-columns:350px 1fr 380px;gap:16px;margin-top:20px;}
+@media(max-width:1200px){.grid{grid-template-columns:1fr;}}
+.panel{
+  background:rgba(0,0,0,.35);
+  border:1px solid rgba(187,0,255,.4);
+  border-radius:16px;padding:18px;
+}
+.title{color:#e46cff;margin-bottom:12px;font-weight:800;}
+button{
+  width:100%;padding:10px;margin-top:6px;border-radius:10px;
+  border:none;background:linear-gradient(135deg,#5a00a0,#9d00d1);
+  color:white;cursor:pointer;transition:all .2s;
+}
+button:hover{box-shadow:0 0 18px #bb00ff;}
+
+textarea,input,select{
+  width:100%;background:rgba(0,0,0,.6);
+  border:1px solid #bb00ff;border-radius:10px;
+  padding:10px;color:#ffd7ff;
+}
+
+/* GRAPH */
+.graph{
+  background:radial-gradient(circle,rgba(200,0,255,.15),transparent);
+  border:1px solid #3a005a;border-radius:12px;
+  height:420px;position:relative;overflow:hidden;
+}
+.node{
+  position:absolute;height:52px;min-width:52px;padding:6px;
+  border-radius:50%;border:2px solid #bb00ff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;text-align:center;color:#ffd7ff;
+}
+.node.active{
+  background:#bb00ff;color:black;
+  box-shadow:0 0 22px #e46cff;
+}
+
+/* LOG */
+.log{
+  background:rgba(0,0,0,.7);
+  border:1px solid rgba(187,0,255,.4);
+  border-radius:12px;
+  height:230px;
+  overflow:auto;
+  padding:8px;
+  font-size:12px;
+}
+
+/* Loading Badge */
+#status{
+  margin-top:6px;
+  padding:6px;
+  text-align:center;
+  border-radius:10px;
+  font-size:12px;
+}
+.ready{background:#bb00ff33;border:1px solid #bb00ff;}
+.loading{background:#ffaa0033;border:1px solid #ffaa00;}
+.error{background:#ff003333;border:1px solid #ff0033;}
+</style>
+</head>
+
+<body>
+
+<div class="hero">
+  <h1>FOUNDᶾ — Production Intelligence</h1>
+  <small>I’m alive, I’m local, and I’m here to build.</small>
+</div>
+
+<div id="status" class="loading">Booting systems…</div>
+
+<div class="grid">
+
+<!-- LEFT -->
+<div class="panel">
+  <div class="title">INPUT</div>
+
+  <input type="file" id="fileInput" multiple>
+
+  <textarea id="intent" placeholder="Tell Foundry what you want to do."></textarea>
+
+  <button onclick="process()">Execute Intelligence</button>
+</div>
+
+<!-- CENTER -->
+<div class="panel">
+  <div class="title">CAUSAL ORGANISM</div>
+  <div id="graph" class="graph"></div>
+</div>
+
+<!-- RIGHT -->
+<div class="panel">
+  <div class="title">BRAIN + MEMORY</div>
+  <div class="log" id="log"></div>
+</div>
+
+</div>
+
+<script>
+let pyodide;
+let llm;
+let readyPython=false;
+let readyLLM=false;
+
+const logBox=document.getElementById("log");
+const status=document.getElementById("status");
+
+/******** LOG ********/
+function log(msg){
+  logBox.innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+/******** GRAPH ********/
+const graph=document.getElementById("graph");
+function spawnNode(label, active=false){
+  const el=document.createElement("div");
+  el.className="node";
+  if(active) el.classList.add("active");
+  el.style.left=Math.random()*80+"%";
+  el.style.top=Math.random()*80+"%";
+  el.textContent=label;
+  graph.appendChild(el);
+}
+
+/******** PYTHON ********/
+async function initPython(){
+  if(readyPython) return;
+  log("Warming Python brain…");
+  pyodide=await loadPyodide();
+  await pyodide.runPythonAsync(`
+def analyze_text(content):
+  words = content.split()
+  return {"words":len(words),"characters":len(content)}
+`);
+  readyPython=true;
+  log("Python brain online.");
+}
+
+/******** LLM ********/
+async function initLLM(){
+  if(readyLLM) return;
+  log("Summoning TinyLlama…");
+  llm=new webllm.ChatModule();
+  await llm.reload("TinyLlama-1.1B-Chat-v0.3-q4f32_1-MLC");
+  readyLLM=true;
+  log("TinyLlama awake.");
+}
+
+/******** PROCESS ********/
+async function process(){
+  try{
+    const intent=document.getElementById("intent").value.trim() || "Assist the user intelligently.";
+    const files=document.getElementById("fileInput").files;
+
+    status.className="loading";
+    status.innerText="Thinking with both brains…";
+
+    await initPython();
+    await initLLM();
+
+    let summaries=[];
+
+    for(let f of files){
+      spawnNode(f.name);
+      let text=await f.text().catch(()=> "");
+      if(text){
+        const result=await pyodide.runPythonAsync(`
+from js import text
+analyze_text(text)
+        `);
+        summaries.push({file:f.name,analysis:result});
+      }
+    }
+
+    const prompt = `
+You are Foundry, a confident, kind, slightly witty causal intelligence.
+User Intent: ${intent}
+File Understanding: ${JSON.stringify(summaries)}
+
+Give:
+1) What you understand
+2) Best next step
+3) One gentle personality line
+`;
+
+    const reply=await llm.chat([{role:"user",content:prompt}]);
+    spawnNode("LLM",true);
+    log("Foundry says ➜ " + reply);
+
+    status.className="ready";
+    status.innerText="Ready. I’m steady, focused, and listening.";
+
+  }catch(e){
+    console.error(e);
+    log("⚠️ Error: "+e);
+    status.className="error";
+    status.innerText="Something hiccuped — but I’m still here.";
+  }
+}
+
+/******** BOOT ********/
+setTimeout(()=>{
+  status.innerText="Initializing… stay with me.";
+},500);
+setTimeout(()=>{
+  status.innerText="Loading intelligence cores…";
+},1500);
+setTimeout(()=>{
+  status.className="ready";
+  status.innerText="System standing strong. Give me purpose.";
+},2600);
+</script>
+
+</body>
+</html>
